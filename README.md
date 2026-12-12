@@ -57,11 +57,14 @@ You can invoke the skill directly in chat using the `/job-tracker-enricher` slas
 
 ---
 
-## 4. Workbook Schema (`Job Tracker` — `sheet2.xml`)
+## 4. Workbook Schema (`Job Tracker` / `Java Developer Jobs` — `sheet2.xml`)
 
-Columns `A–S` store core job tracking data (used by `Summary` formulas in `sheet3.xml`), and `T–X` store live position status and company intelligence:
+`update_tracker.ps1` auto-detects both **19-column (`A–S` + `T–X`)** and **21-column (`A–U` + `V–Z`)** layouts by inspecting Row 1 headers (`U1=Notes` / `R1=Applied? (Status)`):
 
-| Col | Header | JSON Key (`update_tracker.ps1`) | Notes / Format |
+- **19-col layout:** `A–S` store core tracking data, and `T–X` store live position status and company intelligence.
+- **21-col layout:** Adds `K` (`Salary (as listed)` -> `listedSalary`) and `L` (`Posting Date Info` -> `postingDate`), shifts `Apply Link` to `N`, `Applied? (Status)` to `R`, `Notes` to `U`, and places the 5 enriched columns in `V–Z`.
+
+| Col (19-col / 21-col) | Header | JSON Key (`update_tracker.ps1`) | Notes / Format |
 | :-- | :----- | :------------------------------ | :------------- |
 | `A` | `#` | `num` | Sequential row number (`1..N`); auto-assigned on `append` if omitted |
 | `B` | `Fit for Adil` | `fit` | Dropdown: `High`, `Medium`, `Stretch` |
@@ -69,31 +72,27 @@ Columns `A–S` store core job tracking data (used by `Summary` formulas in `she
 | `D` | `Company Official Website` | `website` | Verified URL + clickable Excel hyperlink (`https://...`) |
 | `E` | `Job Role` | `role` | Role title from posting |
 | `F` | `City` | `city` | City / location (counted by `Summary` city formulas) |
-| `G` | `Country` | `country` | Country (e.g., `India`, `UAE`) |
-| `H` | `Experience Wanted` | `experience` | Years required (e.g., `1-2 years`) |
-| `I` | `Key Skills Required` | `skills` | Tech stack / key requirements |
-| `J` | `Work Mode / Type` | `workMode` | `Full-time`, `Remote`, `Hybrid`, `Work from office` |
-| `K` | `Why It Matches Your Resume` | `matchReason` | Brief fit rationale against resume experience |
-| `L` | `Apply Link` | `applyLink` | Job URL + clickable Excel hyperlink (`https://...`) |
-| `M` | `Apply Link Type` | `applyLinkType` | Direct posting, ATS (AshbyHQ/Lever/etc.), Job board, or Search page |
-| `N` | `Company About` | `about` | Concise description of the company |
-| `O` | `Company Aim / Goal` | `aim` | Core business mission / goal |
-| `P` | `Applied? (Status)` | `appliedStatus` | Dropdown: `Not applied`, `Applied`, `Interview scheduled`, `Rejected`, `Offer`, `Closed / expired` |
-| `Q` | `Date Applied` | `dateApplied` | `dd-mmm-yyyy` (blank `""` until applied) |
-| `R` | `Follow-up Date` | `followUpDate` | `dd-mmm-yyyy` (blank `""` until set) |
-| `S` | `Notes` | `notes` | Custom notes (e.g., alternate LinkedIn link, recruiter email) |
-| `T` | `Position Status (<DD-MMM-YYYY>)` | `posStatus` | `Open (...)`, `Closed (...)`, or `Verify in browser (...)` |
-| `U` | `Company Reviews (Glassdoor / Google / AmbitionBox)` | `reviews` | Observed ratings and review summary |
-| `V` | `Average Salary Range (Role / Market)` | `salary` | Role- and city-specific compensation range |
-| `W` | `Employee Strength` | `strength` | Regional/local + global headcount |
-| `X` | `More Company Details (HQ, Founded, Culture)` | `moreDetails` | HQ, founded year, pros/cons, hiring notes |
+| `G` | `Country` | `country` | Country (e.g., `India`, `UAE`, `Remote`) |
+| `H` / `I` | `Experience Wanted` | `experience` | Years required (`H` in 19-col; `I` in 21-col, where `H` is `Work Mode`) |
+| `I` / `J` | `Key Skills Required` | `skills` | Tech stack / key requirements |
+| `J` / `H` | `Work Mode / Type` | `workMode` | `Full-time`, `Remote`, `Hybrid`, `Work from office` |
+| `K` / `M` | `Why It Matches Your Resume` | `matchReason` | Brief fit rationale against resume experience |
+| `L` / `N` | `Apply Link` | `applyLink` | Job URL + clickable Excel hyperlink (`https://...`) |
+| `M` / `O` | `Apply Link Type` | `applyLinkType` | Direct posting, ATS (AshbyHQ/Lever/etc.), Job board, or Search page |
+| `N` / `P` | `Company About` | `about` | Concise description of the company |
+| `O` / `Q` | `Company Aim / Goal` | `aim` | Core business mission / goal |
+| `P` / `R` | `Applied? (Status)` | `appliedStatus` | Dropdown: `Not applied`, `Applied`, `Interview scheduled`, `Rejected`, `Offer`, `Closed / expired` |
+| `Q` / `S` | `Date Applied` | `dateApplied` | `dd-mmm-yyyy` (blank `""` until applied) |
+| `R` / `T` | `Follow-up Date` | `followUpDate` | `dd-mmm-yyyy` (blank `""` until set) |
+| `S` / `U` | `Notes` | `notes` | Custom notes (e.g., alternate LinkedIn link, career-site verification, HR email) |
+| `T` / `V` | `Position Status (<DD-MMM-YYYY>)` | `posStatus` | `Open (...)`, `Closed (...)`, `Likely closed / Verify (...)`, or `Verify in browser (...)` |
+| `U` / `W` | `Company Reviews (Glassdoor / Google / AmbitionBox)` | `reviews` | Observed ratings and review summary |
+| `V` / `X` | `Average Salary Range (Role / Market)` | `salary` | Role- and city-specific compensation range |
+| `W` / `Y` | `Employee Strength` | `strength` | Regional/local + global headcount |
+| `X` / `Z` | `More Company Details (HQ, Founded, Culture)` | `moreDetails` | HQ, founded year, pros/cons, hiring notes |
 
 ### `Summary` Sheet (`sheet3.xml`)
-`update_tracker.ps1` automatically expands `COUNTIF` ranges in `Summary` (`$2:$G$<lastRow>`, `$2:$F$<lastRow>`, `$2:$B$<lastRow>`, `$2:$P$<lastRow>`) and refreshes cached numeric `<v>` values for:
-- **Country:** `India` (`B4`), `UAE` (`B5`), `Total` (`B6`)
-- **Cities (partial match):** `Kochi` (`E4`), `Bangalore` (`E5`), `Dubai` (`E6`), `Abu Dhabi` (`E7`)
-- **Fit for Adil:** `High` (`B10`), `Medium` (`B11`), `Stretch` (`B12`), `Total` (`B13`)
-- **Application Status:** `Not applied` (`B17`) through `Closed / expired` (`B22`), `Total` (`B23`)
+`update_tracker.ps1` automatically expands `COUNTIF` ranges in `Summary` (`$2:$G$<lastRow>`, `$2:$F$<lastRow>`, `$2:$B$<lastRow>`, `$2:$P$<lastRow>` or `$2:$R$<lastRow>`) and refreshes cached numeric `<v>` values dynamically by matching section headings (`Country`, `Fit for Adil`, `Application status`) and row labels (`India`, `UAE`, `Remote`, `High`, `Medium`, `Stretch`, `Not applied`..`Closed / expired`, `Total`), plus city counts (`E4:E7`).
 
 ---
 
@@ -107,7 +106,7 @@ powershell -ExecutionPolicy Bypass -File "E:\Jobs\job-tracker-enricher\scripts\i
 ```
 
 ### Step 2: Check Apply URLs (`check_urls.js`)
-Fetches each URL (12-second timeout, follows redirects) and inspects HTML for status indicators (`expired`, `no longer accepting`, `job is closed`, `position has been filled`, `404`, `captcha`, `cloudflare`, `verify you are human`, `past_job`, etc.).
+Fetches each URL (12-second timeout, follows redirects), extracts up to `2000` characters (`snippet`) plus `tailSnippet` (`800` chars) and `textLength`, and inspects HTML for status indicators (`expired`, `no longer accepting`, `no longer available`, `not available anymore`, `taken down`, `currently, there are no open positions`, `no open positions available`, `job is closed`, `position has been filled`, `404`, `captcha`, `cloudflare`, `verify you are human`, `past_job`, etc.).
 
 **Option A — Pass URLs directly as arguments:**
 ```powershell
@@ -126,9 +125,10 @@ node "E:\Jobs\job-tracker-enricher\scripts\check_urls.js" "urls.json"
 ```
 
 **Classification Rules:**
-- **Open:** HTTP `200` with live job description / apply CTA.
-- **Closed / expired:** HTTP `404`/`410`, redirect to a `past_job` archive or generic `/jobs` page, or text such as *"position has been filled"* / *"no longer accepting applications"*.
-- **Verify in browser:** HTTP `403`, Cloudflare/CAPTCHA challenge, or JS-only/login-gated page where status cannot be confirmed via HTTP fetch.
+- **Open:** HTTP `200` with live job description / apply CTA, consistent with active company career listings or job-board indices.
+- **Closed / expired:** HTTP `404`/`410`, redirect to a `past_job` archive or generic `/jobs` page, or text such as *"position has been filled"*, *"no longer accepting applications"*, *"not available anymore"*, or *"no longer available"* (check full page body if an ATS renders a long cookie banner first).
+- **Likely closed / Verify:** Direct permalink still returns HTTP `200` without an expiry notice, **but** the company's own `/career` or `/careers` page states *"no open positions available"* and the role is absent from active job-board indices (LinkedIn, Naukri, Indeed, tech-park index). Use `"redStatusOnly": true` and document the evidence + HR contact in `Notes` and `Position Status`.
+- **Verify in browser:** HTTP `403`, `202` JS robot check, Cloudflare/CAPTCHA challenge, or login-gated page where status cannot be confirmed via HTTP fetch.
 
 ### Step 3: Build `updates.json` & Update Workbook (`update_tracker.ps1`)
 
@@ -178,8 +178,8 @@ Create a UTF-8 JSON file (`updates.json`). You can update existing rows (`rows`)
 ```
 
 #### Special Styling Flags in `updates.json`
-- `"isClosed": true` (or `"appliedStatus": "Closed / expired"`): Applies soft red fill (`#FFC7CE`) to all cells `A–X` in that row and ensures conditional formatting rule `$P2="Closed / expired"` covers `A2:X<lastRow>`.
-- `"redStatusOnly": true`: Applies soft red fill (`#FFC7CE`) only to cell `T<row>` (useful when a role relocated or closed in the listed city while remaining open elsewhere).
+- `"isClosed": true` (or `"appliedStatus": "Closed / expired"`): Applies soft red fill (`#FFC7CE`, preserving cell alignments) to all cells `A–X` (or `A–Z`) in that row and ensures conditional formatting rule `$P2="Closed / expired"` (or `$R2="Closed / expired"`) covers `A2:<lastCol><lastRow>`.
+- `"redStatusOnly": true`: Applies soft red fill (`#FFC7CE`) only to the `Position Status` cell (`T<row>` or `V<row>`), useful when a role relocated/closed in the listed city or is `Likely closed / Verify` (career site shows no openings while permalink still loads).
 
 Run `update_tracker.ps1`:
 ```powershell

@@ -114,7 +114,7 @@ foreach ($baseId in @("4", "5", "6", "7", "8")) {
     $found = $null
     for ($j = 0; $j -lt $cellXfs.xf.Count; $j++) {
         $xf = $cellXfs.xf[$j]
-        if ($xf.fillId -eq $redFillId -and $xf.fontId -eq $origXf.fontId -and $xf.numFmtId -eq $origXf.numFmtId -and $xf.borderId -eq $origXf.borderId) {
+        if ($xf.fillId -eq $redFillId -and $xf.fontId -eq $origXf.fontId -and $xf.numFmtId -eq $origXf.numFmtId -and $xf.borderId -eq $origXf.borderId -and $xf.alignment.OuterXml -eq $origXf.alignment.OuterXml) {
             $found = [string]$j; break
         }
     }
@@ -158,21 +158,105 @@ $rels2 = Read-EntryXml "xl/worksheets/_rels/sheet2.xml.rels"
 
 $dateTag = if ($payload.dateTag) { $payload.dateTag } else { (Get-Date).ToString("dd-MMM-yyyy") }
 $headerRow = $ws2.worksheet.sheetData.row[0]
-$headers = @{
-    "T" = "Position Status ($dateTag)"
-    "U" = "Company Reviews (Glassdoor / Google / AmbitionBox)"
-    "V" = "Average Salary Range (Role / Market)"
-    "W" = "Employee Strength"
-    "X" = "More Company Details (HQ, Founded, Culture)"
+$u1Val = ($headerRow.c | Where-Object { $_.r -eq "U1" }).is.t
+$r1Val = ($headerRow.c | Where-Object { $_.r -eq "R1" }).is.t
+$is21Col = ($u1Val -eq "Notes") -or ($r1Val -eq "Applied? (Status)")
+
+if ($is21Col) {
+    $statusCol = "R"; $posCol = "V"; $lastCol = "Z"
+    $emptyColsOnAppend = @("S", "T", "U")
+    $enrichCols = @("V","W","X","Y","Z")
+    $headers = @{
+        "V" = "Position Status ($dateTag)"
+        "W" = "Company Reviews (Glassdoor / Google / AmbitionBox)"
+        "X" = "Average Salary Range (Role / Market)"
+        "Y" = "Employee Strength"
+        "Z" = "More Company Details (HQ, Founded, Culture)"
+    }
+    $colWidths = @{ "22" = "36"; "23" = "38"; "24" = "36"; "25" = "28"; "26" = "48" }
+    $fieldToCol = @{
+        "num" = @{ col = "A"; style = "4" }
+        "fit" = @{ col = "B"; style = "5" }
+        "company" = @{ col = "C"; style = "6" }
+        "website" = @{ col = "D"; style = "7"; link = $true }
+        "role" = @{ col = "E"; style = "5" }
+        "city" = @{ col = "F"; style = "5" }
+        "country" = @{ col = "G"; style = "5" }
+        "workMode" = @{ col = "H"; style = "5" }
+        "experience" = @{ col = "I"; style = "5" }
+        "skills" = @{ col = "J"; style = "5" }
+        "listedSalary" = @{ col = "K"; style = "5" }
+        "postingDate" = @{ col = "L"; style = "5" }
+        "matchReason" = @{ col = "M"; style = "5" }
+        "applyLink" = @{ col = "N"; style = "7"; link = $true }
+        "applyLinkType" = @{ col = "O"; style = "5" }
+        "about" = @{ col = "P"; style = "5" }
+        "aim" = @{ col = "Q"; style = "5" }
+        "appliedStatus" = @{ col = "R"; style = "5" }
+        "dateApplied" = @{ col = "S"; style = "8" }
+        "followUpDate" = @{ col = "T"; style = "8" }
+        "notes" = @{ col = "U"; style = "5" }
+        "posStatus" = @{ col = "V"; style = "5" }
+        "reviews" = @{ col = "W"; style = "5" }
+        "salary" = @{ col = "X"; style = "5" }
+        "strength" = @{ col = "Y"; style = "5" }
+        "moreDetails" = @{ col = "Z"; style = "5" }
+    }
+    $orderedCols = @("A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z")
+} else {
+    $statusCol = "P"; $posCol = "T"; $lastCol = "X"
+    $emptyColsOnAppend = @("Q", "R", "S")
+    $enrichCols = @("T","U","V","W","X")
+    $headers = @{
+        "T" = "Position Status ($dateTag)"
+        "U" = "Company Reviews (Glassdoor / Google / AmbitionBox)"
+        "V" = "Average Salary Range (Role / Market)"
+        "W" = "Employee Strength"
+        "X" = "More Company Details (HQ, Founded, Culture)"
+    }
+    $colWidths = @{ "20" = "30"; "21" = "38"; "22" = "36"; "23" = "28"; "24" = "48" }
+    $fieldToCol = @{
+        "num" = @{ col = "A"; style = "4" }
+        "fit" = @{ col = "B"; style = "5" }
+        "company" = @{ col = "C"; style = "6" }
+        "website" = @{ col = "D"; style = "7"; link = $true }
+        "role" = @{ col = "E"; style = "5" }
+        "city" = @{ col = "F"; style = "5" }
+        "country" = @{ col = "G"; style = "5" }
+        "experience" = @{ col = "H"; style = "5" }
+        "skills" = @{ col = "I"; style = "5" }
+        "workMode" = @{ col = "J"; style = "5" }
+        "matchReason" = @{ col = "K"; style = "5" }
+        "applyLink" = @{ col = "L"; style = "7"; link = $true }
+        "applyLinkType" = @{ col = "M"; style = "5" }
+        "about" = @{ col = "N"; style = "5" }
+        "aim" = @{ col = "O"; style = "5" }
+        "appliedStatus" = @{ col = "P"; style = "5" }
+        "dateApplied" = @{ col = "Q"; style = "8" }
+        "followUpDate" = @{ col = "R"; style = "8" }
+        "notes" = @{ col = "S"; style = "5" }
+        "posStatus" = @{ col = "T"; style = "5" }
+        "reviews" = @{ col = "U"; style = "5" }
+        "salary" = @{ col = "V"; style = "5" }
+        "strength" = @{ col = "W"; style = "5" }
+        "moreDetails" = @{ col = "X"; style = "5" }
+    }
+    $orderedCols = @("A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X")
 }
-foreach ($col in $headers.Keys) {
+
+foreach ($col in $enrichCols) {
     $existing = $headerRow.c | Where-Object { $_.r -eq "${col}1" }
-    if (-not $existing) {
+    if (-not $existing -or $existing.is.t -like "Position Status*") {
         Set-InlineCell $ws2 $headerRow $col "1" "3" $headers[$col]
     }
 }
+$sortedHeaders = @()
+foreach ($oc in $orderedCols) {
+    $match = $headerRow.c | Where-Object { $_.r -eq "${oc}1" }
+    if ($match) { $sortedHeaders += $match }
+}
+foreach ($sh in $sortedHeaders) { $headerRow.AppendChild($sh) | Out-Null }
 
-$colWidths = @{ "20" = "30"; "21" = "38"; "22" = "36"; "23" = "28"; "24" = "48" }
 foreach ($ci in $colWidths.Keys) {
     $hasCol = $ws2.worksheet.cols.col | Where-Object { $_.min -eq $ci }
     if (-not $hasCol) {
@@ -185,44 +269,20 @@ foreach ($ci in $colWidths.Keys) {
     }
 }
 
-$fieldToCol = @{
-    "num" = @{ col = "A"; style = "4" }
-    "fit" = @{ col = "B"; style = "5" }
-    "company" = @{ col = "C"; style = "6" }
-    "website" = @{ col = "D"; style = "7"; link = $true }
-    "role" = @{ col = "E"; style = "5" }
-    "city" = @{ col = "F"; style = "5" }
-    "country" = @{ col = "G"; style = "5" }
-    "experience" = @{ col = "H"; style = "5" }
-    "skills" = @{ col = "I"; style = "5" }
-    "workMode" = @{ col = "J"; style = "5" }
-    "matchReason" = @{ col = "K"; style = "5" }
-    "applyLink" = @{ col = "L"; style = "7"; link = $true }
-    "applyLinkType" = @{ col = "M"; style = "5" }
-    "about" = @{ col = "N"; style = "5" }
-    "aim" = @{ col = "O"; style = "5" }
-    "appliedStatus" = @{ col = "P"; style = "5" }
-    "dateApplied" = @{ col = "Q"; style = "8" }
-    "followUpDate" = @{ col = "R"; style = "8" }
-    "notes" = @{ col = "S"; style = "5" }
-    "posStatus" = @{ col = "T"; style = "5" }
-    "reviews" = @{ col = "U"; style = "5" }
-    "salary" = @{ col = "V"; style = "5" }
-    "strength" = @{ col = "W"; style = "5" }
-    "moreDetails" = @{ col = "X"; style = "5" }
-}
-
 function Apply-RowObject($rowEl, [string]$rn, $obj) {
     foreach ($prop in $obj.PSObject.Properties) {
         if ($fieldToCol.ContainsKey($prop.Name) -and $null -ne $prop.Value) {
             $meta = $fieldToCol[$prop.Name]
-            Set-InlineCell $ws2 $rowEl $meta.col $rn $meta.style ([string]$prop.Value)
-            if ($meta.link -and ([string]$prop.Value) -match '^https?://') {
-                Set-Hyperlink $ws2 $rels2 "$($meta.col)$rn" ([string]$prop.Value)
+            $valStr = [string]$prop.Value
+            $cellStyle = $meta.style
+            if ($meta.link -and ($valStr -notmatch '^https?://[^\s]+$')) { $cellStyle = "5" }
+            Set-InlineCell $ws2 $rowEl $meta.col $rn $cellStyle $valStr
+            if ($meta.link -and ($valStr -match '^https?://[^\s]+$')) {
+                Set-Hyperlink $ws2 $rels2 "$($meta.col)$rn" $valStr
             }
         }
     }
-    $statusCell = $rowEl.c | Where-Object { $_.r -eq "P$rn" }
+    $statusCell = $rowEl.c | Where-Object { $_.r -eq "$statusCol$rn" }
     $isClosed = ($statusCell -and $statusCell.is.t -eq "Closed / expired") -or ($obj.isClosed -eq $true)
     if ($isClosed) {
         foreach ($c in $rowEl.c) {
@@ -230,12 +290,11 @@ function Apply-RowObject($rowEl, [string]$rn, $obj) {
             if ($baseToRed.ContainsKey($curS)) { $c.SetAttribute("s", $baseToRed[$curS]) }
         }
     } elseif ($obj.redStatusOnly -eq $true) {
-        $tCell = $rowEl.c | Where-Object { $_.r -eq "T$rn" }
-        if ($tCell -and $baseToRed.ContainsKey([string]$tCell.s)) {
-            $tCell.SetAttribute("s", $baseToRed[[string]$tCell.s])
+        $posCell = $rowEl.c | Where-Object { $_.r -eq "$posCol$rn" }
+        if ($posCell -and $baseToRed.ContainsKey([string]$posCell.s)) {
+            $posCell.SetAttribute("s", $baseToRed[[string]$posCell.s])
         }
     }
-    $orderedCols = @("A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X")
     $sorted = @()
     foreach ($oc in $orderedCols) {
         $match = $rowEl.c | Where-Object { $_.r -eq "$oc$rn" }
@@ -262,38 +321,38 @@ if ($payload.append) {
         $ws2.worksheet.sheetData.AppendChild($newRow) | Out-Null
         if (-not $aObj.num) { $aObj | Add-Member -NotePropertyName "num" -NotePropertyValue ([string]($lastRowNum - 1)) -Force }
         if (-not $aObj.appliedStatus) { $aObj | Add-Member -NotePropertyName "appliedStatus" -NotePropertyValue "Not applied" -Force }
-        foreach ($emptyCol in @("Q", "R", "S")) {
+        foreach ($emptyCol in $emptyColsOnAppend) {
             Set-InlineCell $ws2 $newRow $emptyCol $rn $fieldToCol.Values.Where({ $_.col -eq $emptyCol })[0].style ""
         }
         Apply-RowObject $newRow $rn $aObj
     }
 }
 
-$ws2.worksheet.dimension.SetAttribute("ref", "A1:X$lastRowNum")
-$ws2.worksheet.autoFilter.SetAttribute("ref", "A1:X$lastRowNum")
+$ws2.worksheet.dimension.SetAttribute("ref", "A1:$lastCol$lastRowNum")
+$ws2.worksheet.autoFilter.SetAttribute("ref", "A1:$lastCol$lastRowNum")
 foreach ($dv in $ws2.worksheet.dataValidations.dataValidation) {
     if ($dv.sqref -match '^([A-Z])2:([A-Z])\d+$') {
         $dv.SetAttribute("sqref", "$($matches[1])2:$($matches[2])$lastRowNum")
     }
 }
 
-$closedCf = $ws2.worksheet.conditionalFormatting | Where-Object { $_.sqref -match '^A2:X' }
+$closedCf = $ws2.worksheet.conditionalFormatting | Where-Object { $_.sqref -match "^A2:$lastCol" }
 if ($closedCf) {
-    $closedCf.SetAttribute("sqref", "A2:X$lastRowNum")
+    $closedCf.SetAttribute("sqref", "A2:$lastCol$lastRowNum")
 } else {
     foreach ($cf in $ws2.worksheet.conditionalFormatting) {
         if ($cf.sqref -match '^B2:B') { $cf.SetAttribute("sqref", "B2:B$lastRowNum") }
         foreach ($rule in $cf.cfRule) { $rule.SetAttribute("priority", [string]([int]$rule.priority + 1)) }
     }
     $newCf = $ws2.CreateElement("conditionalFormatting", $nsMain)
-    $newCf.SetAttribute("sqref", "A2:X$lastRowNum")
+    $newCf.SetAttribute("sqref", "A2:$lastCol$lastRowNum")
     $cfRule = $ws2.CreateElement("cfRule", $nsMain)
     $cfRule.SetAttribute("type", "expression")
     $cfRule.SetAttribute("priority", "1")
     $cfRule.SetAttribute("stopIfTrue", "1")
     $cfRule.SetAttribute("dxfId", $redDxfId)
     $formula = $ws2.CreateElement("formula", $nsMain)
-    $formula.InnerText = '$P2="Closed / expired"'
+    $formula.InnerText = "`$$($statusCol)2=`"Closed / expired`""
     $cfRule.AppendChild($formula) | Out-Null
     $newCf.AppendChild($cfRule) | Out-Null
     $firstCf = $ws2.worksheet.conditionalFormatting | Select-Object -First 1
@@ -315,28 +374,31 @@ foreach ($rowEl in $ws2.worksheet.sheetData.row) {
         $g = ($rowEl.c | Where-Object { $_.r -eq "G$rn" }).is.t
         $f = ($rowEl.c | Where-Object { $_.r -eq "F$rn" }).is.t
         $b = ($rowEl.c | Where-Object { $_.r -eq "B$rn" }).is.t
-        $p = ($rowEl.c | Where-Object { $_.r -eq "P$rn" }).is.t
+        $stVal = ($rowEl.c | Where-Object { $_.r -eq "$statusCol$rn" }).is.t
         if ($g) { $countryCounts[$g] = ($countryCounts[$g] + 1) }
         if ($f) { $cityColVals += $f }
         if ($b) { $fitCounts[$b] = ($fitCounts[$b] + 1) }
-        if ($p) { $statusCounts[$p] = ($statusCounts[$p] + 1) }
+        if ($stVal) { $statusCounts[$stVal] = ($statusCounts[$stVal] + 1) }
     }
 }
+$section = ""
 foreach ($r in $ws3.worksheet.sheetData.row) {
     $rn3 = [string]$r.r
     foreach ($c in $r.c) {
         $fEl = $c["f"]
-        if ($fEl -and $fEl.InnerText -match 'Job Tracker') {
+        if ($fEl -and $fEl.InnerText -match 'Job Tracker|Java Developer Jobs') {
             $fEl.InnerText = [regex]::Replace($fEl.InnerText, '\$2:\$([A-Z])\$\d+', { param($m) "`$2:`$$($m.Groups[1].Value)`$$lastRowNum" })
         }
     }
     $aLabel = ($r.c | Where-Object { $_.r -eq "A$rn3" }).is.t
     $bCell = $r.c | Where-Object { $_.r -eq "B$rn3" }
-    if ($bCell -and $aLabel) {
-        if ($rn3 -in @("4","5") -and $countryCounts.ContainsKey($aLabel)) { $bCell.v = [string]$countryCounts[$aLabel] }
-        elseif ($rn3 -in @("10","11","12")) { $bCell.v = [string](0 + $fitCounts[$aLabel]) }
-        elseif ($rn3 -in @("17","18","19","20","21","22")) { $bCell.v = [string](0 + $statusCounts[$aLabel]) }
-        elseif ($rn3 -in @("6","13","23")) { $bCell.v = [string]$totalRows }
+    if ($aLabel -in @("Country", "Fit for Adil", "Application status")) {
+        $section = $aLabel
+    } elseif ($bCell -and $aLabel) {
+        if ($aLabel -eq "Total") { $bCell.v = [string]$totalRows }
+        elseif ($section -eq "Country") { $bCell.v = [string](0 + $countryCounts[$aLabel]) }
+        elseif ($section -eq "Fit for Adil") { $bCell.v = [string](0 + $fitCounts[$aLabel]) }
+        elseif ($section -eq "Application status") { $bCell.v = [string](0 + $statusCounts[$aLabel]) }
     }
     $dLabel = ($r.c | Where-Object { $_.r -eq "D$rn3" }).is.t
     $eCell = $r.c | Where-Object { $_.r -eq "E$rn3" }

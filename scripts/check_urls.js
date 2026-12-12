@@ -35,25 +35,33 @@ async function checkOne(item) {
       "job-closed",
       "this job is no longer available",
       "job you are looking for is no longer",
+      "no longer available",
+      "not available anymore",
+      "taken down",
+      "currently, there are no open positions",
+      "no open positions available",
       "past_job",
     ];
     const indicators = keywords.filter(
       (kw) => lower.includes(kw) || res.url.toLowerCase().includes(kw)
     );
-    const snippet = text
+    const cleaned = text
       .replace(/<script[\s\S]*?<\/script>/gi, " ")
       .replace(/<style[\s\S]*?<\/style>/gi, " ")
       .replace(/<[^>]+>/g, " ")
       .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 800);
+      .trim();
+    const snippet = cleaned.slice(0, 2000);
+    const tailSnippet = cleaned.length > 2000 ? cleaned.slice(-800) : "";
     return {
       ...item,
       status: res.status,
       finalUrl: res.url,
       title,
       indicators,
+      textLength: cleaned.length,
       snippet,
+      ...(tailSnippet ? { tailSnippet } : {}),
     };
   } catch (err) {
     return { ...item, error: String(err) };
