@@ -30,7 +30,7 @@ E:\Jobs\job-tracker-enricher\
 
 ## 3. How to Use via Antigravity (`/job-tracker-enricher`)
 
-You can invoke the skill directly in chat using the `/job-tracker-enricher` slash command.
+You Can invoke the skill directly in chat using the `/job-tracker-enricher` slash command.
 
 ### Common Prompt Examples
 
